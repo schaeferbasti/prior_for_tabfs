@@ -180,6 +180,18 @@ def test_forward_signature_matches_nanotabpfn():
     assert imp.shape == (1, 5) and torch.isfinite(imp).all()
 
 
+def test_context_only_layer_matches_nanotabpfn_layer():
+    from utils.tfm.gamformer import ContextOnlyEncoderLayer
+    from utils.tfm.nanoTabPFN import TransformerEncoderLayer
+    torch.manual_seed(0)
+    ref = TransformerEncoderLayer(32, 4, 64).eval()
+    ours = ContextOnlyEncoderLayer(32, 4, 64).eval()
+    ours.load_state_dict(ref.state_dict())
+    x = torch.randn(2, 12, 5, 32)
+    with torch.no_grad():
+        assert torch.allclose(ours(x, 12), ref(x, 12), atol=1e-6)
+
+
 # ------------------------------------------------------------------------------- scores
 def hand_case():
     # 1 task, 2 features, 3 bins, 2 classes; 4 train rows

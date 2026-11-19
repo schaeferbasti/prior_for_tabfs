@@ -80,6 +80,25 @@ def bin_features(x: torch.Tensor, n_bins: int, train_test_split_index: int,
 # --------------------------------------------------------------------------------------------
 # Model
 # --------------------------------------------------------------------------------------------
+class ContextOnlyEncoderLayer(TransformerEncoderLayer):
+    """nanoTabPFN's layer (same parameters, same math) for the case where every row is context.
+
+    The parent's forward also runs attention for the (here empty) test slice; an empty query
+    crashes on MPS ("Placeholder tensor is empty"), so this override skips it.
+    """
+
+    def forward(self, src: torch.Tensor, train_test_split_index: int | None = None) -> torch.Tensor:
+        B, R, C, E = src.shape
+        s = src.reshape(B * R, C, E)
+        s = self.self_attention_between_features(s, s, s, need_weights=False)[0] + s
+        s = self.norm1(s.reshape(B, R, C, E))
+        s = s.transpose(1, 2).reshape(B * C, R, E)
+        s = self.self_attention_between_datapoints(s, s, s, need_weights=False)[0] + s
+        s = self.norm2(s.reshape(B, C, R, E).transpose(2, 1))
+        s = self.linear2(F.gelu(self.linear1(s))) + s
+        return self.norm3(s)
+
+
 class GAMformerModel(nn.Module):
     def __init__(self, config: GAMformerConfig | None = None, **kwargs):
         super().__init__()
@@ -90,7 +109,7 @@ class GAMformerModel(nn.Module):
         # index max_classes = "no label" (ignored tasks) -> zero vector
         self.y_encoder = nn.Embedding(c.max_classes + 1, E, padding_idx=c.max_classes)
         self.transformer_blocks = nn.ModuleList(
-            [TransformerEncoderLayer(E, c.num_attention_heads, c.mlp_hidden_size) for _ in range(c.num_layers)])
+            [ContextOnlyEncoderLayer(E, c.num_attention_heads, c.mlp_hidden_size) for _ in range(c.num_layers)])
         self.shape_decoder = nn.Sequential(
             nn.Linear(E, c.decoder_hidden_size), nn.GELU(), nn.Linear(c.decoder_hidden_size, K))
 
