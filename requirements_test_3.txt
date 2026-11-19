@@ -1,0 +1,6 @@
+# Extra dependencies for branch test_3 (GAMformer FS), on top of the feature-selection-benchmark env
+# (torch 2.7.1, scikit-learn 1.7.2, numpy 2.1.3, schedulefree, h5py, pandas, pyarrow, scipy).
+# ticl: only its prior modules are used; wandb/mlflow (logging) are stubbed by utils/prior/ticl_prior.py.
+ticl @ git+https://github.com/microsoft/ticl@4d60af2dcec2182b389d24bc889a0a32b7984e37
+gpytorch==1.15.2   # GP part of ticl's prior bag
+pytest
