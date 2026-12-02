@@ -74,6 +74,15 @@ python prediction/run_prediction_pipeline.py         # 3 test datasets
    here it runs on the 3 local test parquet files with the same column typing rules.
 5. Their other 11 studies (geometry probes, feature decoders, CatBoost runs, timing) are not ported.
 
+## First local run (2026-11-20, CPU, 30 tasks, `run_evaluation_pipeline.py 0 30`)
+
+- Kumo-Large loads on CPU (214M parameters per task head); the encoder works.
+- **Speed: ~170 s per task on CPU** (d+1 encoder passes over up to ~900 rows × up to 100 features). Generation 0.1 s.
+  A 1000-task evaluation needs a GPU.
+- Only 6 of 30 tasks were scorable (90% of features relevant): AUC encoder **0.846**, |Spearman| **0.890**.
+  The encoder AUC matches the co-worker's 0.839; with n = 6 the comparison with the baseline means nothing
+  (CI of the difference −0.17 … +0.08).
+
 ## Next steps
 
 1. Get `STAGE_CONFIG` from the co-worker and re-run the evaluation; compare with AUC 0.839 / 0.810.
