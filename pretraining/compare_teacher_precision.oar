@@ -1,0 +1,11 @@
+#!/bin/bash
+#OAR -l /gpu=1/core=4,walltime=1:00:00
+#OAR -n tabicl_teacher_precision
+#OAR -O logs/tabicl_teacher_precision.%jobid%.out
+#OAR -E logs/tabicl_teacher_precision.%jobid%.err
+# Submit from the repo root:  oarsub -S -p "gpumodel='A100'" ./pretraining/smoke_test_tabicl_fs.oar
+. /nfs/opt/env/env.sh
+cd /nfs/home/lisic/bschafer/3_tfm-fs/prior_for_tabfs
+nvidia-smi --query-gpu=name,driver_version,memory.used,memory.total --format=csv
+export HF_HUB_OFFLINE=1   # checkpoint is in ~/.cache/huggingface
+/nfs/home/lisic/bschafer/venvs/prior_for_tabfs/bin/python -m pretraining.compare_teacher_precision

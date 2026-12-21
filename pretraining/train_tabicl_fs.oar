@@ -1,0 +1,18 @@
+#!/bin/bash
+#OAR -l /gpu=1/core=24,walltime=8:00:00
+#OAR -n tabicl_fs_train
+#OAR -O logs/tabicl_fs_train.%jobid%.out
+#OAR -E logs/tabicl_fs_train.%jobid%.err
+#OAR --checkpoint 300
+#OAR --signal 12
+# OAR sends SIGUSR2 (12) 300 s before the walltime; train_tabicl_fs.py then saves and exits.
+# Rerunning the same command resumes from <out-dir>/ckpt_last.pt.
+# Submit from the repo root:
+#   oarsub -S -p "gpumodel='A100' AND host<>'chimay31'" "./pretraining/train_tabicl_fs.oar <data-dir> <out-dir> [extra args]"
+. /nfs/opt/env/env.sh
+cd /nfs/home/lisic/bschafer/3_tfm-fs/prior_for_tabfs
+export HF_HUB_OFFLINE=1
+nvidia-smi --query-gpu=name,memory.used,memory.total --format=csv
+DATA="$1"; OUT="$2"; shift 2
+/nfs/home/lisic/bschafer/venvs/prior_for_tabfs/bin/python -m pretraining.train_tabicl_fs \
+    --data-dir "$DATA" --out-dir "$OUT" "$@"

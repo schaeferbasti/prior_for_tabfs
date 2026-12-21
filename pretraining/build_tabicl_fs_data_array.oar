@@ -1,0 +1,45 @@
+#!/bin/bash
+#OAR -l /gpu=1/core=24,walltime=4:00:00
+#OAR -n tabicl_fs_data_v1
+#OAR -O logs/tabicl_fs_data_v1.%jobid%.out
+#OAR -E logs/tabicl_fs_data_v1.%jobid%.err
+# One shard per array task. Arguments: <out-dir> <tables per shard> [shard]; without [shard] the
+# shard is OAR_ARRAY_INDEX - 1. 24 cores per job so that at most two jobs share an A100 (48 cores
+# per GPU on chimay31/32, 24 on chimay33).
+# Several arrays may work on the same out-dir (e.g. a besteffort one going backwards, see
+# build_tabicl_fs_data_besteffort.oar): a task skips its shard if the shard exists or if another
+# running job holds its lock (<out-dir>/shard_XXXXX.lock, containing the owner's job id). Any other
+# lock is taken over: that of a job that no longer runs, and also one whose owner's state is unknown
+# (oarstat is not usable inside jobs), so two arrays started together may build the same shard twice. Shards are written
+# atomically, so a rerun of a failed task just rewrites its shard.
+# Submit from the repo root:
+#   oarsub -S -p "gpumodel='A100'" --array 50 "./pretraining/build_tabicl_fs_data_array.oar <out-dir> <tables per shard>"
+. /nfs/opt/env/env.sh
+cd /nfs/home/lisic/bschafer/3_tfm-fs/prior_for_tabfs
+export HF_HUB_OFFLINE=1
+export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+OUTDIR="$1"; NTAB="$2"
+SHARD="${3:-$((OAR_ARRAY_INDEX - 1))}"
+NAME="shard_$(printf %05d "$SHARD")"
+OUT="$OUTDIR/$NAME.h5"; LOCK="$OUTDIR/$NAME.lock"
+mkdir -p "$OUTDIR"
+echo "job $OAR_JOB_ID: shard $SHARD on $(hostname)"
+
+if [ -f "$OUT" ]; then echo "$OUT exists, skipping"; exit 0; fi
+if ! ( set -o noclobber; echo "$OAR_JOB_ID" > "$LOCK" ) 2>/dev/null; then
+    OWNER=$(cat "$LOCK" 2>/dev/null)
+    STATE=$(oarstat -s -j "$OWNER" 2>/dev/null | awk -F': ' '{print $2}')
+    case "$STATE" in
+        Running|Launching|toLaunch|Finishing|Waiting|toAckReservation|Hold)
+            echo "shard $SHARD locked by running job $OWNER ($STATE), skipping"; exit 0 ;;
+        *)
+            # Also when STATE is empty: oarstat does not work inside jobs on the compute nodes, so an
+            # empty state means "unknown", and skipping then left shards of killed jobs unbuilt forever.
+            echo "taking over lock of job $OWNER (state '${STATE:-unknown}')"; echo "$OAR_JOB_ID" > "$LOCK" ;;
+    esac
+fi
+trap '[ "$(cat "$LOCK" 2>/dev/null)" = "$OAR_JOB_ID" ] && rm -f "$LOCK"' EXIT
+if [ -f "$OUT" ]; then echo "$OUT appeared meanwhile, skipping"; exit 0; fi
+
+/nfs/home/lisic/bschafer/venvs/prior_for_tabfs/bin/python -m pretraining.build_tabicl_fs_data \
+    --out-dir "$OUTDIR" --shard "$SHARD" --n-tables "$NTAB" --n-jobs 8 --max-cells 2000000 --require-gpu

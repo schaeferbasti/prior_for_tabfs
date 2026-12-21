@@ -1,0 +1,12 @@
+#!/bin/bash
+#OAR -l /gpu=1/core=12,walltime=2:00:00
+#OAR -n tabicl_fs_data_v1_be
+#OAR -O logs/tabicl_fs_data_v1_be.%jobid%.out
+#OAR -E logs/tabicl_fs_data_v1_be.%jobid%.err
+# Besteffort helper for build_tabicl_fs_data_array.oar: same work, one shard per line of the
+# param file, 12 cores so that two jobs share an A100 on chimay33 (24 cores per GPU).
+# Submit from the repo root (shards listed backwards, so this array meets the default one at the end):
+#   seq 49 -1 7 > logs/be_shards.txt
+#   oarsub -S -t besteffort -t idempotent -p "gpumodel='A100'" --array-param-file logs/be_shards.txt \
+#       "./pretraining/build_tabicl_fs_data_besteffort.oar <out-dir> <tables per shard>"
+exec bash /nfs/home/lisic/bschafer/3_tfm-fs/prior_for_tabfs/pretraining/build_tabicl_fs_data_array.oar "$@"

@@ -1,0 +1,12 @@
+#!/bin/bash
+#OAR -l /gpu=1/core=4,walltime=1:00:00
+#OAR -n tabicl_fs_data
+#OAR -O logs/tabicl_fs_data.%jobid%.out
+#OAR -E logs/tabicl_fs_data.%jobid%.err
+# Submit from the repo root:
+#   oarsub -S -p "gpumodel='A100'" "./pretraining/build_tabicl_fs_data.oar <out-dir> <shard> <n-tables>"
+. /nfs/opt/env/env.sh
+cd /nfs/home/lisic/bschafer/3_tfm-fs/prior_for_tabfs
+export HF_HUB_OFFLINE=1   # checkpoint is in ~/.cache/huggingface
+/nfs/home/lisic/bschafer/venvs/prior_for_tabfs/bin/python -m pretraining.build_tabicl_fs_data \
+    --out-dir "$1" --shard "$2" --n-tables "$3" --n-jobs 4

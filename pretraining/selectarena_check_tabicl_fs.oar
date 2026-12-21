@@ -1,0 +1,22 @@
+#!/bin/bash
+#OAR -l /nodes=1/core=8,walltime=1:00:00
+#OAR -n selectarena_check_tabicl_fs
+#OAR -O logs/selectarena_check_tabicl_fs.%jobid%.out
+#OAR -E logs/selectarena_check_tabicl_fs.%jobid%.err
+# SelectArena's checks of TabICLFSFeatureSelector on a CPU node: scripts/check_method.py (registration,
+# output format, determinism, time limit) and tests/test_selectors.py (binary, multiclass, regression).
+# Argument: the exported weights to test (default: SelectArena's default path).
+# Submit from this repo's root:
+#   oarsub -S -p "(gpu='' OR gpu IS NULL) AND type='default' AND cputype<>'GraceA02'" \
+#       "./pretraining/selectarena_check_tabicl_fs.oar [~/.cache/selectarena/tabicl_fs/tabicl_fs_v1.pt]"
+. /nfs/opt/env/env.sh
+set -u
+[ -n "${1:-}" ] && export SELECTARENA_TABICL_FS_CHECKPOINT="$1"
+PY=/nfs/home/lisic/bschafer/venvs/selectarena/bin/python
+cd /nfs/home/lisic/bschafer/1_select_arena/SelectArena
+echo "weights: ${SELECTARENA_TABICL_FS_CHECKPOINT:-default}"
+$PY scripts/check_method.py TabICLFSFeatureSelector; rc1=$?
+$PY -m pytest -q tests/test_selectors.py -k TabICLFSFeatureSelector; rc2=$?
+$PY -m pytest -q tests/test_website.py tests/test_check_method.py; rc3=$?
+echo "check_method exit $rc1, selector tests exit $rc2, website/checker tests exit $rc3"
+exit $(( rc1 || rc2 || rc3 ))
